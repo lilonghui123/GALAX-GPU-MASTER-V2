@@ -31,8 +31,8 @@
 
 不想装 Python 环境可以直接下编译好的版本：
 
-- 便携版：https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/latest/download/GALAX-GPU-MASTER-Portable-Build1221.exe
-- 安装程序：https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/latest/download/GALAX-GPU-MASTER-Setup-Build1221.exe
+- 便携版：https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/latest/download/GALAX-GPU-MASTER-Portable-Build1222.exe
+- 安装程序：https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/latest/download/GALAX-GPU-MASTER-Setup-Build1222.exe
 - 版本说明：https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases
 ## 截图
 
@@ -113,4 +113,5 @@ assets/                   图标
 ## 许可
 
 未附开源许可，保留所有权利。如需引用或分发请先联系作者。
+
 
