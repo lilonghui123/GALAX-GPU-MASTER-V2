@@ -99,7 +99,7 @@ def _run(win, app, rep):
 
 
 def _check_pages(win, rep):
-    for key in ("home", "info", "monitor", "driver", "tuning", "fan", "games",
+    for key in ("home", "info", "monitor", "driver", "tuning", "fan", "rgb", "games",
                 "tools", "settings"):
         try:
             page = win.page(key)
@@ -210,6 +210,34 @@ def _check_core(win, rep):
     if dc:
         rep.add(True, "检测项数量", f"{len(dc)} 项；异常 {sum(1 for d in dc if not d['ok'])} 项")
     _safe(systools.check_self_update, "软件自更新检查（未配置时应给出提示）", rep)
+    # 灯光（OpenRGB SDK 真实通道）
+    from ..core import rgb as rgbmod
+    exe = rgbmod.find_executable()
+    rep.add(bool(exe), "灯光：OpenRGB 组件定位", exe or "未找到")
+    if exe:
+        ok, msg = rgbmod.start_server()
+        rep.add(ok, "灯光：后台服务（端口 6742）", msg)
+        devs, err = rgbmod.scan()
+        rep.add(bool(devs), "灯光：设备扫描",
+                f"{devs[0]['name']} / {len(devs[0]['modes'])} 种灯效 / "
+                f"{len(devs[0]['zones'])} 个接口" if devs else err)
+        if devs:
+            dev = devs[0]
+            before = dev["active"]
+            target = 2 if len(dev["modes"]) > 2 else 0
+            ok, msg = rgbmod.apply(0, dev, target, 0x4C9BD6)
+            st = rgbmod.read_state(0)
+            rep.add(ok and st.get("active") == target, "灯光：切换灯效并回读",
+                    f"{msg} → {st.get('mode')} {st.get('colors')}")
+            ok2, msg2 = rgbmod.apply(0, dev, before)
+            rep.add(ok2, "灯光：恢复原灯效", msg2)
+            if dev["zones"]:
+                orig = dev["zones"][0]["leds"]
+                probe = 8 if orig != 8 else 0
+                ok3, msg3 = rgbmod.set_zone_leds(0, 0, probe)
+                ok4, msg4 = rgbmod.set_zone_leds(0, 0, orig)
+                rep.add(ok3 and ok4, "灯光：分区灯珠数写入与回滚",
+                        f"{orig} ⇄ {probe}（{msg3} / {msg4}）")
     # 游戏库
     try:
         lib = games.GameLibrary()

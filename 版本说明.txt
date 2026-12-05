@@ -1,8 +1,8 @@
-GALAX GPU MASTER V2.0  版本说明
+GALAX GPU MASTER V2.1  版本说明
 =====================================================
 
-版本号      : 2.0（构建 2.0.0.1218）
-发布日期    : 2026-12-05
+版本号      : 2.1（构建 2.1.0.1223）
+发布日期    : 2026-12-06
 运行环境    : Windows 10 1809+ / Windows 11（x64），需要已安装 NVIDIA 官方驱动
 界面语言    : 简体中文
 程序类型    : 桌面应用（Python 3.13 + PySide6 6.12 + pyqtgraph），单文件可执行
@@ -37,7 +37,7 @@ GALAX GPU MASTER V2.0  版本说明
   超频调节页顶部提供“以管理员权限重启”按钮，由系统 UAC 询问，绝不静默提权。
 
 -----------------------------------------------------
-三、九个功能页面
+三、十个功能页面
 -----------------------------------------------------
 1. 首页
    影驰（GALAX）显卡识别、温度/功耗双仪表、8 个实时指标块（使用率、显存占用、
@@ -75,18 +75,29 @@ GALAX GPU MASTER V2.0  版本说明
    写入通道：NVML nvmlDeviceSetFanControlPolicy + nvmlDeviceSetFanSpeed_v2（需管理员），
    失败立即恢复 nvmlDeviceSetDefaultFanSpeed_v2；退出程序自动交还驱动控制。
 
-7. 游戏管理
+7. 灯光控制（RGB）
+   灯光服务卡：显示 OpenRGB 服务状态、端口、版本与可控设备数；可一键启动/停止服务、重新扫描。
+   控制设备卡：设备名、类型、固件版本、HID 位置，灯效数量与 ARGB 接口数量。
+   灯效卡：按硬件真实上报的 19 种模式生成按钮（Direct / Off / Static / Breathing / Flashing /
+   Spectrum Cycle / Rainbow / Chase Fade / ... / Red Pulse），点选后立即下发；
+   颜色提供 10 个常用色 + 自定义取色，写入后自动回读确认，回读不一致即报失败。
+   ARGB 接口卡：三个 Addressable RGB Header 各自设置灯珠数量（0–500），按分区写入颜色。
+   灯效方案卡：保存/载入/删除（模式 + 颜色 + 各接口灯珠数），存在 data\rgb_profiles\。
+   写入通道：OpenRGB 服务（127.0.0.1:6742）的 SDK 协议，自研客户端（core\sdk.py）直连，
+   不使用其 Python 绑定（GPLv3），只调用其公开的 socket 协议。
+
+8. 游戏管理
    游戏库（添加 exe、启动、移除、累计时长）、运行时 GPU 状态（使用率/温度/功耗/
    核心频率/显存/FPS）、会话性能记录（时长、平均使用率、峰值温度、峰值功耗、平均 FPS）、
    任意两次会话横向对比。FPS 需 PresentMon.exe（见“已知限制”）。
 
-8. 系统工具
+9. 系统工具
    显卡异常与驱动冲突检测（适配器数量、虚拟显示适配器、nvlddmkm 服务、7 天驱动错误、
    温度余量、功耗设置、运行权限）、检测报告导出、开机启动管理（HKCU/HKLM Run +
    启动文件夹，可启停）、后台进程列表（按 GPU 显存排序，可结束进程）、
    显卡运行日志（查看/导出）、软件更新检查、一键恢复默认设置。
 
-9. 设置中心
+10. 设置中心
    采样间隔、历史点数、最小化/关闭到托盘、托盘实时指标、异常通知、日志保留天数、
    软件更新源、数据/日志/备份目录直达、重置全部设置、关于信息。
 
@@ -101,7 +112,9 @@ GALAX GPU MASTER V2.0  版本说明
     P-States 能力（风扇私有接口经实测不可用，已弃用）；
   · nvidia-smi 官方命令行：功耗上限与频率锁定的读取与写入；
   · Windows 注册表 / CIM / 事件日志 / pnputil：驱动版本、INF、VBIOS 之外的设备信息、
-    启动项、进程、驱动事件与备份。
+    启动项、进程、驱动事件与备份；
+  · OpenRGB 服务（127.0.0.1:6742，HID 直连主板灯控）：灯效模式表、当前模式、颜色、
+    每个 ARGB 接口的灯珠数与灯珠上下限。写入后会立刻回读同一份数据做校验。
 
 读取失败或硬件不支持的指标一律显示“-- / 不可用”并给出原因，不会用近似值填充。
 
@@ -136,6 +149,11 @@ GALAX GPU MASTER V2.0  版本说明
    不使用估算值。
 7. 非管理员下的硬件写入
    驱动会直接拒绝（Insufficient Permissions），界面会原样显示驱动返回的错误文本并提示提权。
+8. RGB 亮度与逐灯珠动画
+   本机主板灯控（ASUS PRIME B550M-K ARGB，AULA3-AR32-0220）上报的模式 flags 里没有亮度通道，
+   因此界面不提供亮度滑条；三个 ARGB 接口当前上报 0 颗灯珠（未接灯带），
+   接灯带后需在「ARGB 接口」里填写实际灯珠数才能按灯上色。
+   灯效只在 OpenRGB 服务运行时保持，停止服务后主板回落到自身默认灯效，这一点在页面上写明。
 
 -----------------------------------------------------
 六、安全设计
@@ -158,8 +176,13 @@ GALAX GPU MASTER V2.0  版本说明
 · 功耗可调范围 123–145 W（默认 145 W），核心上限 3090 MHz，显存 14001 MHz
 · 官方最新驱动：621.47（2026-12-01，WHQL，1.04 GB 桌面包）
 · 驱动备份：pnputil 导出成功；诊断五项全部通过
-· 自动自检：50 项通过、0 项失败（管理员模式，含风扇 40% 真实写入与回读；
-  报告见 src\logs\selftest_20261205_195120.txt）
+· 自动自检：57 项通过、0 项失败（管理员模式，含风扇 40% 真实写入与回读、RGB 灯效切换与分区写入；
+  报告见 src\logs\selftest_20261206_034831.txt）
+· RGB 实测（OpenRGB 1.1 + 主板 HID 主控）：
+  设备 = ASUS PRIME B550M-K ARGB（ASUS Aura USB Mainboard Device / AULA3-AR32-0220）
+  模式 19 种，接口 3 个（每个 0–500 颗，当前 0 颗）
+  写入 Direct→Breathing 回读 active_mode=3、颜色 #E48AA8；
+  分区灯珠数 12 ⇄ 8 写入后回读一致；停止服务后状态回落，符合“需常驻服务”的设计
 · 安装程序：载荷 CRC 校验、试安装释放、释放后主程序启动、安装/卸载全流程实测通过（8 项自检全通过）
 · 风扇七模式实测（管理员，RTX 5060 双风扇，等待转速稳定后读取）：
   静音 55℃ → 目标 25%，稳定 30%（硬件下限约 30%）
@@ -182,17 +205,19 @@ GALAX GPU MASTER 安装程序.exe   安装/卸载程序（105 MB，含内置程�
 src\                            完整项目源代码
   main.py                       程序入口（--shot 截图 / --selftest 自检 / --minimized / --version）
   galax\core\                   数据层：nvml_api、nvapi、hardware、monitor、tuning、driver、
-                                games、systools、fancontrol、settings、logbook、privilege
+                                games、systools、fancontrol、rgb、sdk、settings、logbook、privilege
   galax\ui\                     界面层：theme、icons、widgets、main_window、tray、dialogs、worker
-  galax\ui\pages\               九个页面：home、gpuinfo、monitor、driver、tuning、fan、games、
+  galax\ui\pages\               十个页面：home、gpuinfo、monitor、driver、tuning、fan、rgb、games、
                                 tools、settings
-  galax\tests\selftest.py       自动化自检（50 项）
+  galax\tests\selftest.py       自动化自检（57 项）
   devtools\                     开发期探针脚本（test_hw / test_driver / _check_pages）
 _probe\                         风扇与驱动接口探测脚本（probe_fan_final / probe_fan_write /
                                 probe_fan_admin / probe_fan_modes 等）与原始结果 txt，
                                 可复现“NVAPI 不可用、NVML 可写、零转速不支持”的结论
 installer\                      安装程序源码（setup_app.py）与打包脚本（build_installer.py）
-app\                            构建输出：主程序 EXE、应用图标（png/ico）
+app\                            构建输出：主程序 EXE、应用图标（png/ico）、猫猫主题壁纸
+  tools\OpenRGB\                OpenRGB 1.1 便携版（RGB 控制通道，可单独停用）
+  tools\openrgb.zip             打进 EXE 的精简版（14 MB，首次使用时解到 data\tools）
 build\                          PyInstaller 工作目录与 spec 文件
 screenshots\                    九个页面截图 + 安装界面 + 安装版运行截图
   shot_home / shot_info / shot_monitor / shot_driver / shot_tuning / shot_fan /
@@ -277,3 +302,16 @@ screenshots\                    九个页面截图 + 安装界面 + 安装版运
     做成浅色系皮肤：窗口底层叠一张低透明度壁纸（app\gcmm_wallpaper.jpg）并加白色雾化保证文字可读，
     侧栏半透明白、卡片 238/255 半透明，能透出壁纸；深色与浅色两套纯色皮肤不受影响。
     设置中心「界面外观」现为四档：跟随系统 / 深色 / 浅色 / 甘城猫猫，切换即时生效。
+
+11. 新增 RGB 灯光控制（Build 1223）：
+    新增第十个页面「灯光控制」，通过 OpenRGB 服务的 SDK 协议实时控制主板 ARGB：
+    19 种灯效切换、颜色写入、三个 ARGB 接口的灯珠数与分区上色、灯效方案存取。
+    自研 core\sdk.py 直接实现 16 字节包头（ORGB + 设备号 + 命令 + 长度）的 socket 协议，
+    不引入 GPLv3 的第三方 Python 绑定；每次写入后回读设备状态，回读不一致就报失败，
+    不会出现“点了提示成功但灯没变”的假象。
+    实测踩到的三个坑都已修掉：
+      · 服务端会异步推送 DEVICE_LIST_UPDATED 事件包，必须过滤后才能拿到真正的响应；
+      · 服务刚启动时控制器数据包还不完整，扫描改为 12 秒内重试直到解析成功；
+      · 灯效写入必须按带亮度字段的模式排布整包下发，只发模式号设备不认。
+    打包版把 OpenRGB 精简成 14 MB 的 tools\openrgb.zip 随 EXE 分发（去掉 12 MB 用不到的
+    dxcompiler/dxil），首次进灯光页自动解到 data\tools\OpenRGB，不拖慢启动。

@@ -108,6 +108,15 @@ def _draw(name, p: QPainter, color, w=1.7):
         p.drawArc(QRectF(4.0, 4.6, 16.0, 16.0), 60 * 16, 240 * 16)
         p.drawLine(QPointF(12, 3.4), QPointF(12, 10.6))
 
+    elif name == "rgb":
+        # 灯泡：圆顶 + 灯丝 + 螺纹
+        p.drawArc(QRectF(5.6, 3.2, 12.8, 12.8), 30 * 16, 300 * 16)
+        p.drawLine(QPointF(8.2, 13.4), QPointF(15.8, 13.4))
+        p.drawLine(QPointF(8.8, 15.6), QPointF(15.2, 15.6))
+        p.drawLine(QPointF(10.0, 17.8), QPointF(14.0, 17.8))
+        p.drawLine(QPointF(10.4, 10.4), QPointF(12.0, 12.4))
+        p.drawLine(QPointF(12.0, 12.4), QPointF(13.6, 10.4))
+
     elif name == "refresh":
         p.drawArc(QRectF(4.4, 4.4, 15.2, 15.2), 40 * 16, 280 * 16)
         path = QPainterPath(QPointF(16.6, 3.4))

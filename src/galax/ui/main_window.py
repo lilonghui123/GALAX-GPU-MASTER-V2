@@ -21,6 +21,7 @@ NAV = [
     ("driver", "驱动管理", "download"),
     ("tuning", "超频调节", "gauge"),
     ("fan", "风扇控制", "fan"),
+    ("rgb", "灯光控制", "rgb"),
     ("games", "游戏管理", "gamepad"),
     ("tools", "系统工具", "tools"),
     ("settings", "设置中心", "settings"),
@@ -274,7 +275,7 @@ class MainWindow(QMainWindow):
         outer.addLayout(right, 1)
 
         from .pages import (driver_page, fan_page, games_page, gpuinfo_page, home_page,
-                            monitor_page, settings_page, tools_page, tuning_page)
+                            monitor_page, rgb_page, settings_page, tools_page, tuning_page)
         self._page_classes = {
             "home": home_page.HomePage,
             "info": gpuinfo_page.InfoPage,
@@ -282,6 +283,7 @@ class MainWindow(QMainWindow):
             "driver": driver_page.DriverPage,
             "tuning": tuning_page.TuningPage,
             "fan": fan_page.FanPage,
+            "rgb": rgb_page.RgbPage,
             "games": games_page.GamesPage,
             "tools": tools_page.ToolsPage,
             "settings": settings_page.SettingsPage,
