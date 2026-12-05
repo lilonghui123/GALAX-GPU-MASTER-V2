@@ -42,7 +42,12 @@
 ![性能监控](screenshots/shot_monitor.png)
 ![风扇控制](screenshots/shot_fan.png)
 
-甘城猫猫（壁纸取色的浅色皮肤）： + [char]10 + [char]10 + ![猫猫主题首页](screenshots/gcmm_home.png) + [char]10 + ![猫猫主题风扇页](screenshots/gcmm_fan.png) + [char]10 + [char]10 + 浅色：
+甘城猫猫（壁纸取色的浅色皮肤）：
+
+![猫猫主题首页](screenshots/gcmm_home.png)
+![猫猫主题风扇页](screenshots/gcmm_fan.png)
+
+浅色：
 
 ![浅色首页](screenshots/light_home.png)
 ![浅色风扇控制](screenshots/light_fan.png)
