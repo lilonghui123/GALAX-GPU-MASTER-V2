@@ -34,6 +34,14 @@
 - 便携版：https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/latest/download/GALAX-GPU-MASTER-Portable-Build1222.exe
 - 安装程序：https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/latest/download/GALAX-GPU-MASTER-Setup-Build1222.exe
 - 版本说明：https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases
+## 版本记录
+
+旧版本一律保留，不覆盖、不删除。
+
+| 版本 | 构建 | 主要变化 | 下载 |
+| --- | --- | --- | --- |
+| v2.0.1 | 2.0.0.1222 | 新增「甘城猫猫」壁纸取色主题，外观支持 跟随系统 / 深色 / 浅色 / 甘城猫猫 四档 | [Release v2.0.1](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/tag/v2.0.1) |
+| v2.0.0 | 2.0.0.1221 | 新增浅色模式并跟随系统；修复界面与托盘开关点击无效、设置中心点不动 | [Release v2.0.0](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/tag/v2.0.0) |
 ## 截图
 
 深色：
@@ -113,5 +121,6 @@ assets/                   图标
 ## 许可
 
 未附开源许可，保留所有权利。如需引用或分发请先联系作者。
+
 
 
