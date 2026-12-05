@@ -27,6 +27,13 @@
 - 本机实测（RTX 5060）：静音 30%、性能 65%、全速 97%、手动 40%→41%、自定义 65℃→52%、过温 90℃→97%，恢复原厂 policy 正常。
 - 已知硬件限制：该卡不提供 RPM 传感器（NVML 返回 25），界面显示“无传感器”；零转速 0% 写入被接受但回读 34–48%，判定为不支持，按钮置灰。
 
+## 下载（免安装）
+
+不想装 Python 环境可以直接下编译好的版本：
+
+- 便携版：https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/latest/download/GALAX-GPU-MASTER-Portable-Build1221.exe
+- 安装程序：https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/latest/download/GALAX-GPU-MASTER-Setup-Build1221.exe
+- 版本说明：https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases
 ## 截图
 
 深色：
