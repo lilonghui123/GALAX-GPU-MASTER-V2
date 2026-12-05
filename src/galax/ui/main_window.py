@@ -288,6 +288,11 @@ class MainWindow(QMainWindow):
         }
         self._pages = {}
 
+    def paintEvent(self, event):
+        """窗口底色：深/浅色纯色，猫猫主题在底色上叠一层低透明度壁纸。"""
+        p = QPainter(self)
+        theme.paint_window_bg(p, self.rect())
+
     def apply_appearance(self, setting=None, notify=True):
         """切换外观：system / dark / light。重建界面并立即生效（不重启程序）。"""
         if setting is None:
@@ -317,8 +322,9 @@ class MainWindow(QMainWindow):
         self.goto(key)
         theme.apply_dark_titlebar(self)
         if notify:
-            label = {"system": "跟随系统", "dark": "深色", "light": "浅色"}.get(setting, setting)
-            self.toast(f"外观已切换：{label}（当前{'浅色' if name == 'light' else '深色'}）", "ok")
+            label = {"system": "跟随系统", "dark": "深色", "light": "浅色",
+                     "gcmm": "甘城猫猫"}.get(setting, setting)
+            self.toast(f"外观已切换：{label}（当前{'浅色' if theme.is_light() else '深色'}）", "ok")
 
     def _apply_fan_autoload(self):
         try:

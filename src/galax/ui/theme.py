@@ -1,6 +1,6 @@
 """GALAX GPU MASTER - 视觉主题与全局样式（深色 / 浅色，可跟随系统）"""
 from PySide6.QtCore import Qt, QPointF, QRectF
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QGraphicsDropShadowEffect
 
 # ---------------------------------------------------------------- 调色板
@@ -78,7 +78,45 @@ LIGHT = {
     "HIGHLIGHT_TEXT": "#FFFFFF",
 }
 
-PALETTES = {"dark": DARK, "light": LIGHT}
+# 甘城猫猫：取壁纸里的云白 + 天空蓝 + 耳尖粉，浅色底、白卡片、可透出壁纸
+GCMM = {
+    "name": "gcmm",
+    "BG": "#E9F2FC",
+    "BG_SOFT": "#E1ECF9",
+    "PANEL": "#FFFFFF",
+    "CARD": "#FFFFFF",
+    "CARD_HI": "#FFFFFF",
+    "CARD_HOVER": "#F5FAFF",
+    "CARD_TOP": "#FFFFFF",
+    "CARD_TOP_HI": "#F8FCFF",
+    "CARD_BOTTOM": "#FBFDFF",
+    "CARD_BOTTOM_HI": "#F1F8FF",
+    "BORDER": "#D2E3F6",
+    "BORDER_HI": "#AFC9E6",
+    "BORDER_SOFT": "#E4EFFB",
+    "TEXT": "#22303F",
+    "TEXT_DIM": "#46586C",
+    "MUTED": "#7A8CA3",
+    "ACCENT": "#4C9BD6",
+    "ACCENT_DEEP": "#2F87C4",
+    "VIOLET": "#E48AA8",
+    "VIOLET_SOFT": "#D9729A",
+    "OK": "#2FA36A",
+    "WARN": "#CC8A1E",
+    "DANGER": "#D64D68",
+    "FIELD_BG": "#FFFFFF",
+    "NAV_HOVER": "#E8F3FE",
+    "NAV_ACTIVE_TEXT": "#12314C",
+    "SIDEBAR_TOP": "#F7FBFF",
+    "SIDEBAR_BOTTOM": "#E6F0FB",
+    "TRACK": "#DCE9F7",
+    "ROW_LINE": "#EDF4FC",
+    "SEL_BG": "#DBEDFF",
+    "HANDLE": "#FFFFFF",
+    "HIGHLIGHT_TEXT": "#FFFFFF",
+}
+
+PALETTES = {"dark": DARK, "light": LIGHT, "gcmm": GCMM}
 
 RADIUS = 14
 
@@ -117,6 +155,7 @@ SEL_BG = DARK["SEL_BG"]
 HANDLE = DARK["HANDLE"]
 
 _current = DARK
+CARD_ALPHA = 255
 
 
 def _refresh_qcolors():
@@ -133,10 +172,11 @@ _refresh_qcolors()
 
 
 def apply(name):
-    """切换调色板（dark / light），并刷新模块级颜色与 QColor 缓存。"""
-    global _current
+    """切换调色板（dark / light / gcmm），并刷新模块级颜色与 QColor 缓存。"""
+    global _current, CARD_ALPHA
     pal = PALETTES.get(name) or DARK
     _current = pal
+    CARD_ALPHA = 238 if pal["name"] == "gcmm" else 255
     g = globals()
     for k, v in pal.items():
         if k != "name":
@@ -150,7 +190,67 @@ def current_name():
 
 
 def is_light():
-    return _current["name"] == "light"
+    return _current["name"] in ("light", "gcmm")
+
+
+# ---------------------------------------------------------------- 壁纸（甘城猫猫）
+_wall = None
+_wall_path = ""
+
+
+def wallpaper_path():
+    """壁纸文件位置：打包后找 exe 同级 / _MEIPASS，源码运行找 app 目录。"""
+    import os
+    import sys
+    from ..core import settings as settings_mod
+    roots = []
+    if getattr(sys, "frozen", False):
+        roots += [os.path.dirname(sys.executable), getattr(sys, "_MEIPASS", "")]
+    else:
+        base = settings_mod.app_root()
+        parent = os.path.dirname(base)
+        roots += [base, parent,
+                  os.path.join(base, "app"), os.path.join(parent, "app")]
+    for root in roots:
+        if not root:
+            continue
+        for name in ("gcmm_wallpaper.jpg", os.path.join("app", "gcmm_wallpaper.jpg")):
+            p = os.path.join(root, name)
+            if os.path.isfile(p):
+                return p
+    return ""
+
+
+def has_wallpaper():
+    return _current["name"] == "gcmm"
+
+
+def paint_window_bg(painter, rect):
+    """窗口底层：先铺主题底色；猫猫主题再叠一层低透明度壁纸 + 白色雾化，保证文字可读。"""
+    global _wall, _wall_path
+    painter.fillRect(rect, QColor(BG))
+    if not has_wallpaper():
+        return
+    p = wallpaper_path()
+    if not p:
+        return
+    if _wall is None or _wall_path != p:
+        _wall = QPixmap(p)
+        _wall_path = p
+    if _wall.isNull():
+        return
+    scaled = _wall.scaled(rect.size(),
+                          Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                          Qt.TransformationMode.SmoothTransformation)
+    x = (rect.width() - scaled.width()) // 2
+    y = (rect.height() - scaled.height()) // 2
+    painter.setOpacity(0.52)
+    painter.drawPixmap(x, y, scaled)
+    painter.setOpacity(1.0)
+    veil = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+    veil.setColorAt(0.0, QColor(255, 255, 255, 86))
+    veil.setColorAt(1.0, QColor(233, 242, 252, 112))
+    painter.fillRect(rect, veil)
 
 
 def system_preference():
@@ -231,6 +331,15 @@ def apply_dark_titlebar(widget):
 
 
 def qss():
+    gcmm = _current["name"] == "gcmm"
+    root_css = ("#Root { background: transparent; }" if gcmm
+                else f"#Root {{ background: {BG}; }}")
+    sidebar_css = (
+        "#Sidebar { background: rgba(247,251,255,0.86);"
+        " border-right: 1px solid rgba(210,227,246,0.9); }" if gcmm else
+        f"#Sidebar {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1,"
+        f" stop:0 {SIDEBAR_TOP}, stop:1 {SIDEBAR_BOTTOM});"
+        f" border-right: 1px solid {BORDER_SOFT}; }}")
     return f"""
 * {{
     font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI";
@@ -240,9 +349,10 @@ QWidget {{
     color: {TEXT};
     background: transparent;
 }}
-QMainWindow, #Root {{
+QMainWindow {{
     background: {BG};
 }}
+{root_css}
 QToolTip {{
     background: {CARD_HI};
     color: {TEXT};
@@ -252,11 +362,7 @@ QToolTip {{
 }}
 
 /* ---------------- 侧边栏 ---------------- */
-#Sidebar {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {SIDEBAR_TOP}, stop:1 {SIDEBAR_BOTTOM});
-    border-right: 1px solid {BORDER_SOFT};
-}}
+{sidebar_css}
 #NavItem {{
     border: none;
     border-radius: 10px;
@@ -429,8 +535,13 @@ QSplitter::handle {{ background: transparent; }}
 def paint_card_bg(p: QPainter, rect: QRectF, radius=RADIUS, hover=0.0, accent=None):
     """卡片背景：主题渐变 + 顶部高光 + 可选强调描边"""
     g = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-    g.setColorAt(0.0, QColor(CARD_TOP_HI if hover > 0.01 else CARD_TOP))
-    g.setColorAt(1.0, QColor(CARD_BOTTOM_HI if hover > 0.01 else CARD_BOTTOM))
+    c_top = QColor(CARD_TOP_HI if hover > 0.01 else CARD_TOP)
+    c_bot = QColor(CARD_BOTTOM_HI if hover > 0.01 else CARD_BOTTOM)
+    if CARD_ALPHA < 255:
+        c_top.setAlpha(CARD_ALPHA)
+        c_bot.setAlpha(CARD_ALPHA)
+    g.setColorAt(0.0, c_top)
+    g.setColorAt(1.0, c_bot)
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(g)
     p.drawRoundedRect(rect, radius, radius)

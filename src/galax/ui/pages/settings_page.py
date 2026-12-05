@@ -76,11 +76,14 @@ class SettingsPage(BasePage):
         lab.setStyleSheet(f"color:{theme.MUTED}; font-size:11.5px;")
         card.add(lab)
         cur = self.cfg.get("appearance", "system") or "system"
-        self.seg_appear = widgets.SegmentedControl(["跟随系统", "深色", "浅色"])
-        self.seg_appear.set_current({"system": "跟随系统", "dark": "深色",
-                                     "light": "浅色"}.get(cur, "跟随系统"))
+        self.seg_appear = widgets.SegmentedControl(["跟随系统", "深色", "浅色", "甘城猫猫"])
+        self.seg_appear.set_current({"system": "跟随系统", "dark": "深色", "light": "浅色",
+                                     "gcmm": "甘城猫猫"}.get(cur, "跟随系统"))
         self.seg_appear.changed.connect(self._set_appearance)
         card.add(self.seg_appear)
+        tip = QLabel("「甘城猫猫」为浅色主题，会叠加壁纸背景；其余为纯色界面。")
+        tip.setStyleSheet(f"color:{theme.MUTED}; font-size:11px;")
+        card.add(tip)
         self.switches = {}
         for key, label, hint in (
                 ("minimize_to_tray", "最小化到系统托盘", "最小化时隐藏任务栏图标，只在托盘保留"),
@@ -115,7 +118,8 @@ class SettingsPage(BasePage):
         self.toast("设置已保存", "ok", 1500)
 
     def _set_appearance(self, label):
-        mode = {"跟随系统": "system", "深色": "dark", "浅色": "light"}.get(label, "system")
+        mode = {"跟随系统": "system", "深色": "dark", "浅色": "light",
+                "甘城猫猫": "gcmm"}.get(label, "system")
         self.cfg.set("appearance", mode)
         # 切换会重建整个界面（含本页），延后一帧再执行，避免在自身回调里销毁自己
         win = self.win
