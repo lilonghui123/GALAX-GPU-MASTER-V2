@@ -79,10 +79,11 @@ CPU 风扇与温度走 LibreHardwareMonitor（.NET 8）。
 
 ## 二、下载
 
-- 便携版：见 [Releases](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases) 中的 `GALAX GPU MASTER V5.4 便携版.exe`
-  （单文件，需把同目录 `tools/` 一起带上）
-- 文件夹版：见 Release 附件中的压缩包（含 `tools/OpenRGB`，解压即用，推荐）
+- 便携版（单文件，64 MB）：[GALAX-GPU-MASTER-V5.4-Portable.exe](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/download/v5.4.0/GALAX-GPU-MASTER-V5.4-Portable.exe)
+- 全部版本：[Releases](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases)
 - 版本说明：[版本说明.txt](版本说明.txt)
+
+便携版启动时会解包（首次更久），想要最快的启动速度就从源码运行或按第六节自己打包文件夹版。
 
 仓库不含编译产物与第三方二进制（OpenRGB、LibreHardwareMonitor DLL），需要时本地构建或到 Release 下载。
 
@@ -277,9 +278,10 @@ Windows light–dark switches and repaints immediately, no restart needed.
 
 ## Download
 
-See [Releases](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases): `GALAX GPU MASTER V5.4 便携版.exe`
-(single file, keep the sibling `tools/` folder) or the folder build archive (recommended, includes `tools/OpenRGB`).
-Changelog: [版本说明.txt](版本说明.txt).
+See [Releases](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases) — the current build is
+[GALAX-GPU-MASTER-V5.4-Portable.exe](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/download/v5.4.0/GALAX-GPU-MASTER-V5.4-Portable.exe)
+(64 MB, single file; the portable build unpacks on start). For the fastest launch, run from source or
+build the folder variant (see “Build”). Changelog: [版本说明.txt](版本说明.txt).
 
 ## Run from source
 
