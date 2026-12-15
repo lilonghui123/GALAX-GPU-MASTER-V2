@@ -115,15 +115,16 @@ CPU 风扇与温度走 LibreHardwareMonitor（.NET 8）。
 ![风扇控制](screenshots/shot_fan.png)
 ![系统工具](screenshots/shot_tools.png)
 
+V5.4 首页导航与系统工具页（检测与进程表已改为后台加载）：
+
+![V5.4 首页](screenshots/v54_home.png)
+![V5.4 系统工具](screenshots/v54_tools.png)
+
 灯光控制：
 
 ![灯光控制](screenshots/v54_rgb.png)
 ![猫猫主题灯光页](screenshots/rgb_gcmm.png)
 ![浅色灯光页](screenshots/rgb_light.png)
-
-V5.4 系统工具页（异步加载）：
-
-![V5.4 系统工具](screenshots/v54_tools.png)
 
 浅色与猫猫皮肤：
 
