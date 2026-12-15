@@ -79,11 +79,14 @@ CPU 风扇与温度走 LibreHardwareMonitor（.NET 8）。
 
 ## 二、下载
 
-- 便携版（单文件，64 MB）：[GALAX-GPU-MASTER-V5.4-Portable.exe](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/download/v5.4.0/GALAX-GPU-MASTER-V5.4-Portable.exe)
+- 文件夹版（推荐，zip 81 MB，解压即用，含 `tools/OpenRGB`，冷启动约 2.2 s）：
+  [GALAX-GPU-MASTER-V5.4-Folder.zip](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/download/v5.4.0/GALAX-GPU-MASTER-V5.4-Folder.zip)
+- 便携版（单文件 64 MB，不用解压但每次启动要解包，约 3.9~4.4 s）：
+  [GALAX-GPU-MASTER-V5.4-Portable.exe](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/download/v5.4.0/GALAX-GPU-MASTER-V5.4-Portable.exe)
 - 全部版本：[Releases](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases)
 - 版本说明：[版本说明.txt](版本说明.txt)
 
-便携版启动时会解包（首次更久），想要最快的启动速度就从源码运行或按第六节自己打包文件夹版。
+两个包都不含 `data/` 与 `logs/`，首次运行会自己生成；文件夹版解压后直接双击 `GALAX GPU MASTER.exe`。
 
 仓库不含编译产物与第三方二进制（OpenRGB、LibreHardwareMonitor DLL），需要时本地构建或到 Release 下载。
 
@@ -279,10 +282,15 @@ Windows light–dark switches and repaints immediately, no restart needed.
 
 ## Download
 
-See [Releases](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases) — the current build is
-[GALAX-GPU-MASTER-V5.4-Portable.exe](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/download/v5.4.0/GALAX-GPU-MASTER-V5.4-Portable.exe)
-(64 MB, single file; the portable build unpacks on start). For the fastest launch, run from source or
-build the folder variant (see “Build”). Changelog: [版本说明.txt](版本说明.txt).
+Pick a build from [Releases](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases):
+
+- **Folder build (recommended)** — [GALAX-GPU-MASTER-V5.4-Folder.zip](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/download/v5.4.0/GALAX-GPU-MASTER-V5.4-Folder.zip)
+  (81 MB zip, unzip and run `GALAX GPU MASTER.exe`, includes `tools/OpenRGB`, about 2.2 s to the window).
+- **Portable** — [GALAX-GPU-MASTER-V5.4-Portable.exe](https://github.com/lilonghui123/GALAX-GPU-MASTER-V2/releases/download/v5.4.0/GALAX-GPU-MASTER-V5.4-Portable.exe)
+  (64 MB single file; unpacks on every start, about 3.9–4.4 s).
+
+Neither archive ships `data/` or `logs/` — the app creates them on first run.
+Changelog: [版本说明.txt](版本说明.txt).
 
 ## Run from source
 
