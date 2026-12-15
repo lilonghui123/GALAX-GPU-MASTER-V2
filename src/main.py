@@ -66,16 +66,21 @@ def main():
 
     # 单实例（自测/截图模式跳过，便于连续启动验证）
     headless = "--shot" in args or "--selftest" in args
-    guard = None
+    server = None
     if not headless:
-        guard = _single_instance()
-        if guard is False:
-            _activate_existing()
+        # 已有实例：优先用本地套接字把它叫到前台（跨权限级别也能连通）
+        if _notify_existing():
             return 0
+        # 兜底：老版本实例没有套接字服务，直接按窗口标题找
+        if _activate_existing():
+            return 0
+        # 两者都失败说明确实没人跑（或叫不醒），自己当首实例，绝不静默退出
 
     win = MainWindow()
     _clamp_to_screen(win)
     win.tray = tray_mod.Tray(win)
+    if not headless:
+        server = _serve(win)          # 首实例：监听“再点一次快捷方式”的唤醒请求
 
     # 系统切到浅色/深色时，若用户选择“跟随系统”，立即跟着换（无需重启）
     try:
@@ -118,23 +123,102 @@ def main():
     return app.exec()
 
 
-def _single_instance():
-    """Win32 命名互斥量：进程退出即释放，不会像共享内存那样残留成“僵尸锁”。
-    返回句柄表示我们是首个实例；返回 False 表示已有实例在运行。"""
+IPC_NAME = "GALAX_GPU_MASTER_V52_WAKE"
+
+
+def _notify_existing(timeout=600):
+    """已有实例在跑：通过本地套接字请它把窗口提到前台，成功返回 True。
+
+    不用命名互斥量——非管理员进程创建 Global\\ 互斥量会直接 ERROR_ACCESS_DENIED，
+    导致“单实例”从来没生效过；本地套接字不存在这个问题，也能穿过后台窗口限制。
+    """
     try:
-        import ctypes
-        from ctypes import wintypes
-        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        k32.CreateMutexW.restype = wintypes.HANDLE
-        k32.CreateMutexW.argtypes = (wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR)
-        h = k32.CreateMutexW(None, False, "Global\\GALAX_GPU_MASTER_V2_SINGLE")
-        if not h:
-            return object()
-        if ctypes.get_last_error() == 183:      # ERROR_ALREADY_EXISTS
+        from PySide6.QtNetwork import QLocalSocket
+        s = QLocalSocket()
+        s.connectToServer(IPC_NAME)
+        if not s.waitForConnected(timeout):
             return False
-        return h
+        # 第一步：问出对方进程号。本进程是用户点快捷方式起的，手里握着“可以抢前台”的
+        # 权限，但要转授给真正去提窗口的那个进程，否则它的 SetForegroundWindow 会被
+        # Windows 静默拦掉，只剩下任务栏闪一闪（观感就是“点了没反应”）。
+        s.write(b"HELLO\n")
+        s.flush()
+        s.waitForBytesWritten(timeout)
+        s.waitForReadyRead(timeout)
+        reply = bytes(s.readAll()).decode("utf-8", "ignore").strip()
+        pid = 0
+        if reply.startswith("PID "):
+            try:
+                pid = int(reply[4:].split()[0])
+            except ValueError:
+                pid = 0
+        if pid:
+            try:
+                import ctypes
+                ctypes.windll.user32.AllowSetForegroundWindow(ctypes.c_ulong(pid))
+            except Exception:
+                pass
+        s.write(b"SHOW\n")
+        s.flush()
+        s.waitForBytesWritten(timeout)
+        s.waitForReadyRead(timeout)
+        s.disconnectFromServer()
+        return True
     except Exception:
-        return object()                          # 出问题就允许多开，不挡用户
+        return False
+
+
+def _serve(win):
+    """首实例：监听唤醒请求，收到 SHOW 就把窗口顶到前台（含托盘里藏着的窗口）。"""
+    try:
+        from PySide6.QtNetwork import QLocalServer
+        from galax.core import logbook
+        srv = QLocalServer(win)
+        if not srv.listen(IPC_NAME):
+            logbook.log("单实例监听失败，允许多开", "warning")
+            return None
+
+        def _handle(conn):
+            try:
+                buf = getattr(conn, "_buf", b"") + bytes(conn.readAll())
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    cmd = line.decode("utf-8", "ignore").strip()
+                    if cmd.startswith("HELLO"):
+                        # 先把进程号告诉对方，让它把“抢前台”的权限转授给我，
+                        # 然后等它的 SHOW 再真正提窗口。
+                        conn.write(f"PID {os.getpid()}\n".encode())
+                        conn.flush()
+                        continue
+                    if cmd.startswith("SHOW"):
+                        win.restore_to_front()
+                        key = cmd[4:].strip()
+                        if key and key in getattr(win, "_page_classes", {}):
+                            win.goto(key)
+                        logbook.log("收到唤醒请求：窗口已恢复到前台")
+                        conn.write(b"OK\n")
+                        conn.flush()
+                conn._buf = buf
+            except Exception as exc:
+                logbook.log(f"唤醒处理异常：{exc}", "warning")
+
+        def _on_new():
+            while srv.hasPendingConnections():
+                conn = srv.nextPendingConnection()
+
+                def _pump(c=conn):
+                    if c.bytesAvailable() > 0:
+                        _handle(c)
+
+                conn.readyRead.connect(_pump)
+                conn.disconnected.connect(conn.deleteLater)
+                _pump()          # 数据可能在连上信号之前就已经到了
+
+        srv.newConnection.connect(_on_new)
+        return srv
+    except Exception as exc:
+        logbook.log(f"单实例监听异常：{exc}", "warning")
+        return None
 
 
 def _activate_existing():

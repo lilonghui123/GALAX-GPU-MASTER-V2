@@ -134,8 +134,12 @@ def startup_enabled():
 
 # ---------------------------------------------------------------- 进程
 def gpu_processes():
-    """进程列表 + GPU 显存占用（来自 NVML）"""
-    import psutil
+    """进程列表 + GPU 显存占用（来自 NVML）。
+
+    进程表走一次 tasklist 调用（约 0.2 秒）。原来用 psutil.process_iter 逐个进程
+    读 exe / username，四百多个进程要 1.4 秒以上，而这些字段界面上根本不显示，
+    属于纯浪费——每次点开「系统工具」都要重算一遍，就是那一下卡顿的来源。
+    """
     nv = nvml_api.get_nvml()
     gpu_map = {}
     if nv.ready:
@@ -144,22 +148,62 @@ def gpu_processes():
                 gpu_map[p["pid"]] = p.get("mem_mb")
         except Exception:
             pass
+
+    rows = _tasklist_rows()
+    if not rows:                       # tasklist 不可用时退回 psutil
+        rows = _psutil_rows()
+    for r in rows:
+        r["gpu_mb"] = gpu_map.get(r["pid"])
+    rows.sort(key=lambda r: (r["gpu_mb"] is None, -(r["gpu_mb"] or 0), -r["rss_mb"]))
+    return rows
+
+
+def _tasklist_rows():
+    try:
+        p = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True,
+                           timeout=20, creationflags=NO_WINDOW, encoding="mbcs",
+                           errors="ignore")
+        out = p.stdout or ""
+    except Exception:
+        return []
     rows = []
-    for p in psutil.process_iter(["pid", "name", "memory_info", "exe", "username"]):
+    for line in out.splitlines():
+        line = line.strip()
+        if not line.startswith('"'):
+            continue
+        parts = line.strip('"').split('","')
+        if len(parts) < 5:
+            continue
+        name, pid_s, _sess, _idx, mem_s = parts[0], parts[1], parts[2], parts[3], parts[4]
+        try:
+            pid = int(pid_s)
+        except ValueError:
+            continue
+        kb = 0
+        digits = "".join(ch for ch in mem_s if ch.isdigit())
+        if digits:
+            kb = int(digits)
+        rows.append({"pid": pid, "name": name[:-4] if name.lower().endswith(".exe") else name,
+                     "rss_mb": round(kb / 1024, 1),
+                     "gpu_mb": None, "exe": "", "user": ""})
+    return rows
+
+
+def _psutil_rows():
+    try:
+        import psutil
+    except Exception:
+        return []
+    rows = []
+    for p in psutil.process_iter(["pid", "name", "memory_info"]):
         try:
             info = p.info
             mem = info.get("memory_info")
-            rows.append({
-                "pid": info["pid"],
-                "name": info.get("name") or "?",
-                "rss_mb": round(mem.rss / 1048576, 1) if mem else 0,
-                "gpu_mb": gpu_map.get(info["pid"]),
-                "exe": info.get("exe") or "",
-                "user": (info.get("username") or "").split("\\")[-1],
-            })
+            rows.append({"pid": info["pid"], "name": info.get("name") or "?",
+                         "rss_mb": round(mem.rss / 1048576, 1) if mem else 0,
+                         "gpu_mb": None, "exe": "", "user": ""})
         except Exception:
             continue
-    rows.sort(key=lambda r: (r["gpu_mb"] is None, -(r["gpu_mb"] or 0), -r["rss_mb"]))
     return rows
 
 

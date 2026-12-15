@@ -17,6 +17,7 @@ POLICY_AUTO = 0          # 温度连续控制（驱动自动）
 POLICY_MANUAL = 1
 
 MODE_AUTO = "auto"
+MODE_ULTRA = "ultra"
 MODE_SILENT = "silent"
 MODE_PERFORMANCE = "performance"
 MODE_MAX = "max"
@@ -24,11 +25,12 @@ MODE_MANUAL = "manual"
 MODE_CUSTOM = "custom"
 MODE_ZERO = "zero"
 
-MODES = [MODE_AUTO, MODE_SILENT, MODE_PERFORMANCE, MODE_MAX,
+MODES = [MODE_AUTO, MODE_ULTRA, MODE_SILENT, MODE_PERFORMANCE, MODE_MAX,
          MODE_MANUAL, MODE_CUSTOM, MODE_ZERO]
 
 MODE_LABELS = {
     MODE_AUTO: "自动模式",
+    MODE_ULTRA: "极致静音",
     MODE_SILENT: "静音模式",
     MODE_PERFORMANCE: "性能模式",
     MODE_MAX: "全速模式",
@@ -42,9 +44,18 @@ DEFAULT_CURVE = [[30, 0], [40, 20], [50, 30], [60, 45], [65, 55],
                  [70, 65], [75, 80], [80, 90], [85, 100]]
 
 PRESET_CURVES = {
+    # 极致静音：实测该卡占空比硬下限 30%（写入 26/22/18/12/0 全部回读 30），
+    # 因此 30% 一路压到 74℃，把升速全部推到 76℃ 之后，≥80℃ 直接 100% 兜底
+    MODE_ULTRA: [[30, 30], [70, 30], [73, 34], [76, 42], [78, 58], [79, 80], [80, 100], [85, 100]],
     MODE_SILENT: [[45, 18], [55, 25], [65, 38], [72, 50], [78, 62], [84, 80], [88, 95]],
     MODE_PERFORMANCE: [[38, 45], [48, 58], [58, 70], [68, 82], [76, 90], [84, 100]],
 }
+
+# 极致静音的硬性温度上限：达到即 100%，不受“过温保护阈值”设置影响
+ULTRA_LIMIT = 80
+# 极致静音的低温停转区间：≤ STOP 交还驱动（VBIOS 0 RPM），≥ START 收回手动
+ULTRA_STOP = 48
+ULTRA_START = 56
 
 RC_TEXT = {
     0: "成功",
@@ -277,6 +288,7 @@ class FanManager:
         self.load = None
         self._writable = None
         self._writable_at = 0.0
+        self._ultra_manual = False      # 极致静音：False=已交还驱动（停转），True=手动接管
         self._load_config()
 
     # ---------------------------------------------------------------- 配置
@@ -338,6 +350,12 @@ class FanManager:
             except Exception:
                 pass
 
+    def protect_temp(self):
+        """当前模式下的过温保护阈值（极致静音固定 80℃ 硬限）"""
+        if self.mode == MODE_ULTRA:
+            return ULTRA_LIMIT
+        return self.boost_temp
+
     # ---------------------------------------------------------------- 模式
     def target_for(self, temp, load=None, fan=0):
         """按当前模式计算目标转速（0-100）"""
@@ -350,6 +368,8 @@ class FanManager:
             if self.independent:
                 return int(self.per_fan.get(fan, self.manual))
             return int(self.manual)
+        if m == MODE_ULTRA:
+            return eval_curve(PRESET_CURVES[MODE_ULTRA], temp)
         if m == MODE_SILENT:
             return eval_curve(PRESET_CURVES[MODE_SILENT], temp)
         if m == MODE_PERFORMANCE:
@@ -380,6 +400,7 @@ class FanManager:
             self.error = ""
             self.applied.clear()
             self.last_target.clear()
+            self._ultra_manual = False       # 极致静音每次进入都先按“低温停转”状态判定
             if mode == MODE_AUTO:
                 ok = self.ctl.restore_auto()
                 self.last_action = "恢复驱动自动调速" if ok else f"恢复失败：{self.ctl.last_error}"
@@ -418,8 +439,34 @@ class FanManager:
             return
         load = self.load
 
+        # 极致静音的低温停转：手动占空比的下限被固件锁在 30%，
+        # 但交还驱动自动后 VBIOS 的零风扇功能会让风扇真正停转（实测 38℃ 时 0%）。
+        # 因此低温段用「交还驱动」实现 0 RPM，高温段再收回手动按曲线跑。
+        if self.mode == MODE_ULTRA:
+            if not self._ultra_manual:
+                if temp >= ULTRA_START:
+                    self._ultra_manual = True
+                    self.applied.clear()
+                    _log(f"极致静音：{temp}℃ ≥ {ULTRA_START}℃，收回风扇控制按曲线运行", "fan")
+                else:
+                    if self.ctl.policy(0) == POLICY_MANUAL:
+                        self.ctl.restore_auto()
+                        self.applied.clear()
+                        self.last_action = "低温停转（交还驱动，0 RPM）"
+                        _log(f"极致静音：{temp}℃ ≤ {ULTRA_STOP}℃，交还驱动自动，风扇停转", "fan")
+                        self._notify()
+                    return
+            elif temp <= ULTRA_STOP:
+                self._ultra_manual = False
+                self.ctl.restore_auto()
+                self.applied.clear()
+                self.last_action = "低温停转（交还驱动，0 RPM）"
+                _log(f"极致静音：{temp}℃ ≤ {ULTRA_STOP}℃，交还驱动自动，风扇停转", "fan")
+                self._notify()
+                return
+
         # 过温保护：任何手动模式都必须让位给散热
-        protect = temp >= self.boost_temp
+        protect = temp >= self.protect_temp()
         if protect:
             targets = {f: 100 for f in range(self.fan_count)}
         else:
@@ -428,7 +475,8 @@ class FanManager:
                 t = self.target_for(temp, load, f)
                 if t is not None:
                     # 负载过高时统一加码（任何手动模式都不许让显卡过热）
-                    if (load is not None and load >= 90 and self.mode != MODE_AUTO):
+                    if (load is not None and load >= 90
+                            and self.mode not in (MODE_AUTO, MODE_ULTRA)):
                         t = min(100, t + 10)
                     targets[f] = t
         if not targets:
@@ -458,7 +506,7 @@ class FanManager:
         self.last_action = f"{MODE_LABELS[self.mode]} · 目标 {sorted(set(targets.values()))}%"
         if protect:
             self.last_action = "过温保护 · 风扇 100%"
-            _log(f"风扇过温保护触发（{temp} °C ≥ {self.boost_temp} °C），强制 100%", "warning")
+            _log(f"风扇过温保护触发（{temp} °C ≥ {self.protect_temp()} °C），强制 100%", "warning")
         self._notify()
 
     def force_apply(self):

@@ -21,6 +21,14 @@ class ToolsPage(BasePage):
     SUBTITLE = "显卡异常与驱动冲突检测、开机启动管理、后台进程、运行日志与软件更新"
 
     def build(self):
+        # 检测与进程列表都要走 PnP/事件日志/psutil，单次 2~3 秒，放在 build 里会
+        # 直接卡住主线程（点一下侧栏就是四五秒无响应）。这里只铺骨架，数据交给
+        # on_show 触发后台线程，页面本身先出现。
+        self._detect_results = []
+        self._detect_worker = None
+        self._proc_worker = None
+        self._detect_started = False
+        self._proc_started = False
         grid = QGridLayout()
         grid.setSpacing(12)
         grid.addWidget(self._detect_card(), 0, 0)
@@ -50,18 +58,44 @@ class ToolsPage(BasePage):
         self.detect_box = QVBoxLayout()
         self.detect_box.setSpacing(2)
         card.body.addLayout(self.detect_box)
-        self._detect_results = []
-        self.run_detect()
+        self._detect_hint = QLabel("检测将在打开页面后自动开始（约 2~3 秒）")
+        self._detect_hint.setWordWrap(True)
+        self._detect_hint.setStyleSheet(f"color:{theme.MUTED}; font-size:11.5px;")
+        self.detect_box.addWidget(self._detect_hint)
         return card
 
+    # 占位提示（检测/读取进行中）
+    def _set_detect_hint(self, text, color=None):
+        self._detect_hint.setText(text)
+        self._detect_hint.setStyleSheet(
+            f"color:{color or theme.MUTED}; font-size:11.5px;")
+
     def run_detect(self):
+        """后台跑检测，检测完再回主线程填表；重复点击不会叠加任务。"""
+        if self._detect_worker is not None and self._detect_worker.isRunning():
+            return
+        self._detect_started = True
         while self.detect_box.count():
             item = self.detect_box.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
-        results = systools.detect_conflicts()
-        self._detect_results = results
-        for r in results:
+        self._detect_hint = QLabel("正在检测显卡状态…")
+        self._detect_hint.setWordWrap(True)
+        self._detect_hint.setStyleSheet(f"color:{theme.MUTED}; font-size:11.5px;")
+        self.detect_box.addWidget(self._detect_hint)
+        w = Worker(systools.detect_conflicts)
+        w.done.connect(self._on_detect)
+        w.failed.connect(lambda m: self._set_detect_hint(f"检测失败：{m}", theme.DANGER))
+        self._detect_worker = w
+        w.start()
+
+    def _on_detect(self, results):
+        self._detect_results = results or []
+        while self.detect_box.count():
+            item = self.detect_box.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        for r in self._detect_results:
             box = QWidget()
             lay = QHBoxLayout(box)
             lay.setContentsMargins(0, 4, 0, 4)
@@ -78,6 +112,10 @@ class ToolsPage(BasePage):
             d.setStyleSheet(f"color:{color}; font-size:11.5px;")
             lay.addWidget(d, 1)
             self.detect_box.addWidget(box)
+        if not self._detect_results:
+            lab = QLabel("未发现异常项")
+            lab.setStyleSheet(f"color:{theme.MUTED}; font-size:11.5px;")
+            self.detect_box.addWidget(lab)
 
     def _export_report(self):
         base = os.path.join(settings.data_dir(), "reports")
@@ -213,27 +251,48 @@ class ToolsPage(BasePage):
         self._style_table(self.proc_table)
         card.add(self.proc_table)
         self._procs = []
-        self._reload_processes()
+        self.proc_hint.setText("打开页面后自动读取（约 1 秒）")
         return card
 
     def _reload_processes(self):
-        try:
-            rows = systools.gpu_processes()
-        except Exception as e:
-            self.proc_hint.setText(f"读取失败：{e}")
+        """psutil 遍历 + NVML 显存查询要 1 秒以上，同样放到后台线程。"""
+        if self._proc_worker is not None and self._proc_worker.isRunning():
             return
-        self._procs = rows[:80]
-        self.proc_table.setRowCount(len(self._procs))
+        self._proc_started = True
+        self.proc_hint.setText("正在读取进程列表…")
+        w = Worker(systools.gpu_processes)
+        w.done.connect(self._on_processes)
+        w.failed.connect(lambda m: self.proc_hint.setText(f"读取失败：{m}"))
+        self._proc_worker = w
+        w.start()
+
+    def _on_processes(self, rows):
+        self._procs = (rows or [])[:80]
+        t = self.proc_table
+        ph = t.horizontalHeader()
+        # 先关掉重绘、把“按内容自适应”的列临时改成固定宽：否则每插一个单元格都要
+        # 重算一遍所有列宽，80 行 × 4 列会把主线程拖住三秒多（就是“点一下卡半天”）。
+        t.setUpdatesEnabled(False)
+        for c in (1, 2, 3):
+            ph.setSectionResizeMode(c, QHeaderView.ResizeMode.Fixed)
+        t.setRowCount(len(self._procs))
         gpu_count = 0
         for r, p in enumerate(self._procs):
-            self.proc_table.setItem(r, 0, QTableWidgetItem(p["name"]))
-            self.proc_table.setItem(r, 1, QTableWidgetItem(str(p["pid"])))
+            t.setItem(r, 0, QTableWidgetItem(p["name"]))
+            t.setItem(r, 1, QTableWidgetItem(str(p["pid"])))
             gpu = f"{p['gpu_mb']} MB" if p.get("gpu_mb") is not None else "--"
             if p.get("gpu_mb"):
                 gpu_count += 1
-            self.proc_table.setItem(r, 2, QTableWidgetItem(gpu))
-            self.proc_table.setItem(r, 3, QTableWidgetItem(f"{p['rss_mb']} MB"))
-        self.proc_hint.setText(f"共 {len(self._procs)} 个进程 · {gpu_count} 个正在使用 GPU")
+            t.setItem(r, 2, QTableWidgetItem(gpu))
+            t.setItem(r, 3, QTableWidgetItem(f"{p['rss_mb']} MB"))
+        for c in (1, 2, 3):
+            ph.setSectionResizeMode(c, QHeaderView.ResizeMode.ResizeToContents)
+        t.setUpdatesEnabled(True)
+        has_gpu_info = any(p.get("gpu_mb") is not None for p in self._procs)
+        if self._procs and not has_gpu_info:
+            self.proc_hint.setText(f"共 {len(self._procs)} 个进程 · 当前驱动未提供每进程显存占用")
+        else:
+            self.proc_hint.setText(f"共 {len(self._procs)} 个进程 · {gpu_count} 个正在使用 GPU")
 
     def _kill_process(self):
         row = self.proc_table.currentRow()
@@ -390,4 +449,7 @@ class ToolsPage(BasePage):
 
     def on_show(self):
         self._refresh_summary()
-        self.run_detect()
+        if not self._detect_started:
+            self.run_detect()
+        if not self._proc_started:
+            self._reload_processes()

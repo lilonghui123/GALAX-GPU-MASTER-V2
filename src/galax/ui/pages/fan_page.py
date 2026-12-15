@@ -13,6 +13,7 @@ from .base import BasePage
 
 MODE_HINT = {
     fcmod.MODE_AUTO: "由驱动按温度自动调速，本软件不写入",
+    fcmod.MODE_ULTRA: "≤48℃ 交还驱动自动（VBIOS 停转 0 RPM），≥56℃ 收回按 30% 起步，≥80℃ 立即 100%",
     fcmod.MODE_SILENT: "降到最低噪音：低负载低速，高温自动提速",
     fcmod.MODE_PERFORMANCE: "优先散热：更早提速，高负载额外加码",
     fcmod.MODE_MAX: "风扇 100% 全速运行",
@@ -718,7 +719,9 @@ class FanPage(BasePage):
 
         self.kv_mode.set_value(fcmod.MODE_LABELS.get(m.mode, m.mode))
         self.mode_hint.setText(MODE_HINT.get(m.mode, ""))
-        self.curve.set_points(m.curve)
+        self.curve.set_points(fcmod.PRESET_CURVES.get(m.mode, m.curve)
+                              if m.mode in (fcmod.MODE_ULTRA, fcmod.MODE_SILENT,
+                                            fcmod.MODE_PERFORMANCE) else m.curve)
         self.curve.set_editable(m.mode in (fcmod.MODE_CUSTOM, fcmod.MODE_ZERO))
         self.sl_manual.set_value(m.manual)
         self.sw_ind.setChecked(m.independent)
@@ -736,7 +739,7 @@ class FanPage(BasePage):
             self.badge.set_kind("warn", "需管理员权限")
         else:
             self.badge.set_kind("danger", "硬件不支持")
-        self.kv_state.set_value(("过温保护 100%" if (m.temp or 0) >= m.boost_temp and m.mode != "auto"
+        self.kv_state.set_value(("过温保护 100%" if (m.temp or 0) >= m.protect_temp() and m.mode != "auto"
                                  else (m.last_action or ("驱动自动调速" if m.mode == "auto"
                                                          else fcmod.MODE_LABELS.get(m.mode, "")))))
         self.kv_fans.set_value(f"{info['fans']} 个（" +

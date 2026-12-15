@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QAbstractButton, QApplication, QFrame, QGraphicsO
 
 from ..core import logbook, monitor as monitor_mod, nvapi, nvml_api, settings
 from ..core import fancontrol, hardware
+from ..core.appmon import amon as amon_get
 from ..version import APP_BUILD, APP_NAME, APP_VERSION, VERSION_DISPLAY
 from . import icons, theme
 from .widgets import Badge, Icon, LiveDot, Toast, ValueAnim
@@ -21,11 +22,22 @@ NAV = [
     ("driver", "驱动管理", "download"),
     ("tuning", "超频调节", "gauge"),
     ("fan", "风扇控制", "fan"),
+    ("cpufan", "CPU 风扇", "fan"),
     ("rgb", "灯光控制", "rgb"),
     ("games", "游戏管理", "gamepad"),
     ("tools", "系统工具", "tools"),
     ("settings", "设置中心", "settings"),
+    ("@appmon", "APP MONITOR", ""),
+    ("applive", "实时监控", "activity"),
+    ("apprank", "APP 排行", "trophy"),
+    ("appdetail", "应用详情", "layers"),
+    ("appstats", "使用统计", "pie"),
+    ("appalerts", "异常报警", "bell"),
+    ("appproc", "进程管理", "list"),
+    ("appset", "监控设置", "sliders"),
 ]
+
+NAV_GROUP_KEYS = {"@appmon"}
 
 
 class NavButton(QAbstractButton):
@@ -36,7 +48,7 @@ class NavButton(QAbstractButton):
         self.icon_name = icon_name
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedHeight(42)
+        self.setFixedHeight(40)
         self.setSizePolicy(self.sizePolicy().horizontalPolicy(), self.sizePolicy().verticalPolicy())
         self._hover = False
         self._glow = 0.0
@@ -135,15 +147,37 @@ class Sidebar(QFrame):
         head.addLayout(col)
         head.addStretch(1)
         lay.addLayout(head)
-        lay.addSpacing(22)
+        lay.addSpacing(14)
+
+        # 导航可滚动（加入 APP MONITOR 分组后条目变多，窗口高度不够时滚动而不是挤压）
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.scroll.viewport().setStyleSheet("background:transparent;")
+        nav_host = QWidget()
+        nav_host.setStyleSheet("background:transparent;")
+        nav_lay = QVBoxLayout(nav_host)
+        nav_lay.setContentsMargins(0, 0, 0, 4)
+        nav_lay.setSpacing(0)
 
         self.buttons = {}
         for key, text, icon_name in NAV:
+            if key in NAV_GROUP_KEYS:
+                lab = QLabel(text)
+                lab.setStyleSheet(
+                    f"color:{theme.MUTED}; font-size:9.5px; font-weight:600;"
+                    "letter-spacing:1.6px; padding:14px 0 6px 20px; background:transparent;")
+                nav_lay.addWidget(lab)
+                continue
             b = NavButton(key, text, icon_name)
             b.clicked.connect(lambda _=False, k=key: self.navigate.emit(k))
-            lay.addWidget(b)
+            nav_lay.addWidget(b)
             self.buttons[key] = b
-        lay.addStretch(1)
+        nav_lay.addStretch(1)
+        self.scroll.setWidget(nav_host)
+        lay.addWidget(self.scroll, 1)
 
         # 底部状态
         foot = QFrame()
@@ -171,6 +205,9 @@ class Sidebar(QFrame):
     def set_active(self, key):
         for k, b in self.buttons.items():
             b.setChecked(k == key)
+        b = self.buttons.get(key)
+        if b is not None and hasattr(self, "scroll"):
+            self.scroll.ensureWidgetVisible(b, 0, 8)
 
     def set_status(self, text, color=theme.OK, live=True):
         self.status.setText(text)
@@ -229,6 +266,7 @@ class MainWindow(QMainWindow):
         self.identity = hardware.get_identity()
         self.monitor = monitor_mod.Monitor(self)
         self.fan = fancontrol.get_manager()
+        self.amon = amon_get()
         self.last_sample = None
         self._pages = {}
         self._toasts = []
@@ -240,10 +278,13 @@ class MainWindow(QMainWindow):
         self.monitor.sample.connect(self.fan.on_sample)
         self.monitor.failed.connect(self._on_monitor_failed)
         self.monitor.recovered.connect(self._on_monitor_ok)
+        self.amon.alerts.connect(self._on_app_alerts)
 
         self.goto("home")
         self._update_admin_badge()
         self.monitor.start()
+        if self.amon.cfg.get("enabled", True):
+            self.amon.start()
         QTimer.singleShot(1800, self._apply_fan_autoload)
         theme.apply_dark_titlebar(self)
 
@@ -274,8 +315,11 @@ class MainWindow(QMainWindow):
         right.addWidget(self._stack_holder, 1)
         outer.addLayout(right, 1)
 
-        from .pages import (driver_page, fan_page, games_page, gpuinfo_page, home_page,
-                            monitor_page, rgb_page, settings_page, tools_page, tuning_page)
+        from .pages import (appalerts_page, appdetail_page, applive_page, appproc_page,
+                            apprank_page, appset_page, appstats_page, cpufan_page,
+                            driver_page, fan_page, games_page, gpuinfo_page, home_page,
+                            monitor_page, rgb_page, settings_page, tools_page,
+                            tuning_page)
         self._page_classes = {
             "home": home_page.HomePage,
             "info": gpuinfo_page.InfoPage,
@@ -283,10 +327,18 @@ class MainWindow(QMainWindow):
             "driver": driver_page.DriverPage,
             "tuning": tuning_page.TuningPage,
             "fan": fan_page.FanPage,
+            "cpufan": cpufan_page.CpuFanPage,
             "rgb": rgb_page.RgbPage,
             "games": games_page.GamesPage,
             "tools": tools_page.ToolsPage,
             "settings": settings_page.SettingsPage,
+            "applive": applive_page.AppLivePage,
+            "apprank": apprank_page.AppRankPage,
+            "appdetail": appdetail_page.AppDetailPage,
+            "appstats": appstats_page.AppStatsPage,
+            "appalerts": appalerts_page.AppAlertsPage,
+            "appproc": appproc_page.AppProcPage,
+            "appset": appset_page.AppSetPage,
         }
         self._pages = {}
 
@@ -405,6 +457,13 @@ class MainWindow(QMainWindow):
         if hasattr(page, "on_monitor_ok"):
             page.on_monitor_ok()
 
+    def _on_app_alerts(self, items):
+        if not self.amon.cfg.get("notify_tray", True) or not items:
+            return
+        names = "、".join({i.get("name", "") for i in items[:2]})
+        more = f" 等 {len(items)} 项" if len(items) > 2 else ""
+        self.toast(f"APP 资源报警：{names}{more}", "warning", 4200)
+
     # ---------------------------------------------------------------- 工具
     def _update_admin_badge(self):
         from ..core.privilege import is_admin
@@ -429,6 +488,56 @@ class MainWindow(QMainWindow):
                 t.move(self.width() - t.width() - 26,
                        self.height() - t.height() - 36)
 
+    def restore_to_front(self):
+        """从托盘 / 最小化 / 其他窗口背后恢复到前台。
+
+        托盘菜单、托盘双击、第二次启动（单实例 IPC）都走这里：
+        Qt 唤醒之外再用 Win32 抢一次前台，绕开 Windows 的前台窗口锁。
+        """
+        if self.windowState() & Qt.WindowState.WindowMinimized:
+            self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
+        if not self.isVisible():
+            self.show()
+        self.raise_()
+        self.activateWindow()
+        try:
+            import ctypes
+            from ctypes import wintypes
+            u32 = ctypes.WinDLL("user32", use_last_error=True)
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            hwnd = wintypes.HWND(int(self.winId()))
+            u32.ShowWindow(hwnd, 9)                       # SW_RESTORE
+            # 先做一次 TOPMOST→NOTOPMOST 翻转：这一步不依赖前台权限，
+            # 只靠它就能把窗口从别的窗口背后顶到最上层。
+            u32.SetWindowPos(hwnd, wintypes.HWND(-1), 0, 0, 0, 0,
+                             0x0001 | 0x0002 | 0x0040)     # NOSIZE|NOMOVE|SHOWWINDOW
+            u32.SetWindowPos(hwnd, wintypes.HWND(-2), 0, 0, 0, 0,
+                             0x0001 | 0x0002 | 0x0040)     # NOTOPMOST
+            fg = u32.GetForegroundWindow()
+            tid = u32.GetWindowThreadProcessId(fg, None)
+            cur = k32.GetCurrentThreadId()
+            attached = bool(tid) and tid != cur
+            if attached:
+                u32.AttachThreadInput(cur, tid, True)
+            u32.BringWindowToTop(hwnd)
+            u32.SetForegroundWindow(hwnd)
+            if attached:
+                u32.AttachThreadInput(cur, tid, False)
+            if u32.GetForegroundWindow() != hwnd:
+                # 前台权限仍被拒：再顶一次 z 序，至少让窗口出现在最上层。
+                u32.SetWindowPos(hwnd, wintypes.HWND(-1), 0, 0, 0, 0,
+                                 0x0001 | 0x0002 | 0x0040)
+                u32.SetWindowPos(hwnd, wintypes.HWND(-2), 0, 0, 0, 0,
+                                 0x0001 | 0x0002 | 0x0040)
+                class _FLASHWINFO(ctypes.Structure):
+                    _fields_ = [("cbSize", wintypes.UINT), ("hwnd", wintypes.HWND),
+                                ("dwFlags", wintypes.DWORD), ("uCount", wintypes.UINT),
+                                ("dwTimeout", wintypes.DWORD)]
+                fi = _FLASHWINFO(ctypes.sizeof(_FLASHWINFO), hwnd, 0x00000003 | 0x0000000C, 3, 0)
+                u32.FlashWindowEx(ctypes.byref(fi))       # 抢不到焦点就闪任务栏
+        except Exception as exc:
+            logbook.log(f"窗口置前失败：{exc}", "warning")
+
     def closeEvent(self, e):
         if self.cfg.get("close_to_tray", False) and getattr(self, "tray", None):
             e.ignore()
@@ -436,6 +545,10 @@ class MainWindow(QMainWindow):
             self.tray.notify_hidden()
             return
         self.monitor.stop()
+        try:
+            self.amon.shutdown()
+        except Exception as e:
+            logbook.log(f"APP 监控关闭异常：{e}", "warning")
         try:
             if self.fan.mode != "auto":
                 self.fan.ctl.restore_auto()

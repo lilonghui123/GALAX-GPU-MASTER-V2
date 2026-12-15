@@ -99,7 +99,7 @@ def _run(win, app, rep):
 
 
 def _check_pages(win, rep):
-    for key in ("home", "info", "monitor", "driver", "tuning", "fan", "rgb", "games",
+    for key in ("home", "info", "monitor", "driver", "tuning", "fan", "cpufan", "rgb", "games",
                 "tools", "settings"):
         try:
             page = win.page(key)
@@ -181,6 +181,18 @@ def _check_core(win, rep):
         rep.add(expect_perm, "风扇：模式切换通路（非管理员须明确拒绝）", str(msg)[:130])
     c65 = fancontrol.eval_curve(fancontrol.DEFAULT_CURVE, 65)
     rep.add(abs(c65 - 55) <= 2, "风扇：曲线插值 65℃", f"→ {c65}%")
+    # 极致静音：70℃ 应停在硬件下限 30%，80℃ 应直接到 100%，保护阈值固定 80
+    u70 = fancontrol.eval_curve(fancontrol.PRESET_CURVES[fancontrol.MODE_ULTRA], 70)
+    u80 = fancontrol.eval_curve(fancontrol.PRESET_CURVES[fancontrol.MODE_ULTRA], 80)
+    old_mode = fm.mode
+    fm.mode = fancontrol.MODE_ULTRA
+    u_protect = fm.protect_temp()
+    fm.mode = old_mode
+    rep.add(u70 == 30 and u80 == 100 and u_protect == 80
+            and fancontrol.ULTRA_STOP < fancontrol.ULTRA_START < fancontrol.ULTRA_LIMIT,
+            "风扇：极致静音模式（70℃=30% / 80℃=100% / 低温停转 / 硬限 80℃）",
+            f"70℃→{u70}% 80℃→{u80}% 保护阈值 {u_protect}℃ 停转区 "
+            f"≤{fancontrol.ULTRA_STOP}℃ / 接管 ≥{fancontrol.ULTRA_START}℃")
     ok, path = fm.save_profile("_selftest_方案")
     rep.add(ok and os.path.exists(path), "风扇：配置方案保存", os.path.basename(str(path)))
     ok2, _ = fm.load_profile("_selftest_方案")
@@ -210,34 +222,7 @@ def _check_core(win, rep):
     if dc:
         rep.add(True, "检测项数量", f"{len(dc)} 项；异常 {sum(1 for d in dc if not d['ok'])} 项")
     _safe(systools.check_self_update, "软件自更新检查（未配置时应给出提示）", rep)
-    # 灯光（OpenRGB SDK 真实通道）
-    from ..core import rgb as rgbmod
-    exe = rgbmod.find_executable()
-    rep.add(bool(exe), "灯光：OpenRGB 组件定位", exe or "未找到")
-    if exe:
-        ok, msg = rgbmod.start_server()
-        rep.add(ok, "灯光：后台服务（端口 6742）", msg)
-        devs, err = rgbmod.scan()
-        rep.add(bool(devs), "灯光：设备扫描",
-                f"{devs[0]['name']} / {len(devs[0]['modes'])} 种灯效 / "
-                f"{len(devs[0]['zones'])} 个接口" if devs else err)
-        if devs:
-            dev = devs[0]
-            before = dev["active"]
-            target = 2 if len(dev["modes"]) > 2 else 0
-            ok, msg = rgbmod.apply(0, dev, target, 0x4C9BD6)
-            st = rgbmod.read_state(0)
-            rep.add(ok and st.get("active") == target, "灯光：切换灯效并回读",
-                    f"{msg} → {st.get('mode')} {st.get('colors')}")
-            ok2, msg2 = rgbmod.apply(0, dev, before)
-            rep.add(ok2, "灯光：恢复原灯效", msg2)
-            if dev["zones"]:
-                orig = dev["zones"][0]["leds"]
-                probe = 8 if orig != 8 else 0
-                ok3, msg3 = rgbmod.set_zone_leds(0, 0, probe)
-                ok4, msg4 = rgbmod.set_zone_leds(0, 0, orig)
-                rep.add(ok3 and ok4, "灯光：分区灯珠数写入与回滚",
-                        f"{orig} ⇄ {probe}（{msg3} / {msg4}）")
+    # 灯光控制（OpenRGB 通道）已在 Build 1225 移除，这里不再检测
     # 游戏库
     try:
         lib = games.GameLibrary()
@@ -273,7 +258,7 @@ def _click_buttons(win, rep):
 
     # 统计需要人工确认的按钮
     manual = set()
-    for key in ("home", "info", "monitor", "driver", "tuning", "fan", "games",
+    for key in ("home", "info", "monitor", "driver", "tuning", "fan", "cpufan", "rgb", "games",
                 "tools", "settings"):
         page = win.page(key)
         for b in page.findChildren(QAbstractButton):

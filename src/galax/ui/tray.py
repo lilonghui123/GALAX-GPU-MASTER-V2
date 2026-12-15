@@ -81,9 +81,7 @@ class Tray(QObject):
         self.win.goto(key)
 
     def restore(self):
-        self.win.showNormal()
-        self.win.activateWindow()
-        self.win.raise_()
+        self.win.restore_to_front()
 
     def notify_hidden(self):
         if not self.win.cfg.get("notify_events", True):

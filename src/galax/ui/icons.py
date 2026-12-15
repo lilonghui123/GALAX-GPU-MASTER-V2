@@ -72,6 +72,18 @@ def _draw(name, p: QPainter, color, w=1.7):
             cy = 12 + math.sin(a) * 5.0
             p.drawEllipse(QPointF(cx, cy), 3.1, 3.1)
 
+    elif name == "cloud":
+        path = QPainterPath()
+        path.moveTo(6.5, 16.8)
+        path.cubicTo(4.2, 16.8, 3.2, 14.9, 3.9, 13.1)
+        path.cubicTo(4.4, 11.7, 5.8, 10.8, 7.3, 11.0)
+        path.cubicTo(8.0, 8.9, 10.2, 7.8, 12.3, 8.6)
+        path.cubicTo(14.0, 7.6, 16.4, 8.6, 17.0, 10.6)
+        path.cubicTo(18.7, 10.9, 19.6, 12.5, 19.0, 14.0)
+        path.cubicTo(18.4, 15.7, 16.9, 16.8, 14.8, 16.8)
+        path.closeSubpath()
+        p.drawPath(path)
+
     elif name == "gamepad":
         path = QPainterPath()
         path.moveTo(7.0, 8.0)
@@ -227,6 +239,89 @@ def _draw(name, p: QPainter, color, w=1.7):
     elif name == "chevron":
         p.drawLine(QPointF(9.0, 5.6), QPointF(15.0, 12.0))
         p.drawLine(QPointF(15.0, 12.0), QPointF(9.0, 18.4))
+
+    elif name == "apps":
+        for x, y in ((4.2, 4.2), (13.4, 4.2), (4.2, 13.4), (13.4, 13.4)):
+            p.drawRoundedRect(QRectF(x, y, 6.4, 6.4), 1.8, 1.8)
+
+    elif name == "trophy":
+        path = QPainterPath(QPointF(7.4, 4.2))
+        path.lineTo(16.6, 4.2)
+        path.lineTo(16.0, 10.6)
+        path.cubicTo(15.6, 13.6, 13.9, 15.2, 12.0, 15.2)
+        path.cubicTo(10.1, 15.2, 8.4, 13.6, 8.0, 10.6)
+        path.closeSubpath()
+        p.drawPath(path)
+        p.drawArc(QRectF(3.4, 5.2, 4.6, 5.4), 90 * 16, 180 * 16)
+        p.drawArc(QRectF(16.0, 5.2, 4.6, 5.4), 270 * 16, 180 * 16)
+        p.drawLine(QPointF(12.0, 15.4), QPointF(12.0, 18.4))
+        p.drawLine(QPointF(8.6, 19.8), QPointF(15.4, 19.8))
+        p.drawLine(QPointF(9.8, 18.4), QPointF(14.2, 18.4))
+
+    elif name == "layers":
+        p.drawPolygon([QPointF(12, 3.6), QPointF(20.4, 8.4), QPointF(12, 13.2),
+                       QPointF(3.6, 8.4)])
+        p.drawPolyline([QPointF(3.6, 12.4), QPointF(12, 17.2), QPointF(20.4, 12.4)])
+        p.drawPolyline([QPointF(3.6, 16.0), QPointF(12, 20.6), QPointF(20.4, 16.0)])
+
+    elif name == "pie":
+        p.drawEllipse(QPointF(12, 12), 8.2, 8.2)
+        p.drawLine(QPointF(12, 12), QPointF(12, 3.8))
+        p.drawLine(QPointF(12, 12), QPointF(19.2, 15.4))
+
+    elif name == "list":
+        for y in (6.4, 12.0, 17.6):
+            p.drawPoint(QPointF(5.0, y))
+            p.drawLine(QPointF(8.4, y), QPointF(19.6, y))
+
+    elif name == "sliders":
+        for y, x in ((6.6, 15.4), (12.0, 9.0), (17.4, 17.0)):
+            p.drawLine(QPointF(3.6, y), QPointF(20.4, y))
+            p.drawEllipse(QPointF(x, y), 2.0, 2.0)
+
+    elif name == "activity":
+        path = QPainterPath(QPointF(3.4, 13.4))
+        path.lineTo(7.4, 13.4)
+        path.lineTo(9.8, 6.4)
+        path.lineTo(13.2, 18.2)
+        path.lineTo(15.6, 11.4)
+        path.lineTo(20.6, 11.4)
+        p.drawPath(path)
+
+    elif name == "search":
+        p.drawEllipse(QPointF(10.6, 10.4), 6.2, 6.2)
+        p.drawLine(QPointF(15.2, 15.0), QPointF(20.0, 19.8))
+
+    elif name == "star":
+        path = QPainterPath()
+        for i in range(10):
+            a = math.radians(-90 + i * 36)
+            r = 8.4 if i % 2 == 0 else 3.8
+            pt = QPointF(12 + math.cos(a) * r, 12 + math.sin(a) * r)
+            if i == 0:
+                path.moveTo(pt)
+            else:
+                path.lineTo(pt)
+        path.closeSubpath()
+        p.drawPath(path)
+
+    elif name == "bolt":
+        path = QPainterPath(QPointF(13.4, 3.4))
+        path.lineTo(6.2, 13.2)
+        path.lineTo(11.4, 13.2)
+        path.lineTo(10.4, 20.6)
+        path.lineTo(17.8, 10.6)
+        path.lineTo(12.4, 10.6)
+        path.closeSubpath()
+        p.drawPath(path)
+
+    elif name == "clock":
+        p.drawEllipse(QPointF(12, 12), 8.2, 8.2)
+        p.drawLine(QPointF(12, 7.4), QPointF(12, 12.2))
+        p.drawLine(QPointF(12, 12.2), QPointF(15.6, 14.2))
+
+    elif name == "stop":
+        p.drawRoundedRect(QRectF(7.0, 7.0, 10.0, 10.0), 2.0, 2.0)
 
 
 def icon_pixmap(name, size=20, color="#A6B0C4", width_scale=1.0, dpr=1.0):

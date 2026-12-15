@@ -84,8 +84,42 @@ def _parse_wmi_date(v):
     return s[:10] if m else None
 
 
-def wmi_video_controllers():
-    """通过 CIM 读取显示适配器（用于识别影驰 SUBSYS 与驱动日期）"""
+def wmi_video_controllers(cache_key=None):
+    """通过 CIM 读取显示适配器（用于识别影驰 SUBSYS 与驱动日期）
+
+    每次拉起 PowerShell + CIM 查询约 0.5 秒，是启动里最重的单项之一；
+    结果按“显卡型号 + 驱动版本”做签名缓存，驱动没换过就直接读缓存。
+    """
+    cache_path = None
+    if cache_key:
+        try:
+            from . import settings as settings_mod
+            cache_path = os.path.join(settings_mod.data_dir(), "wmi_gpu_cache.json")
+        except Exception:
+            cache_path = None
+    if cache_path:
+        try:
+            import json
+            with open(cache_path, "r", encoding="utf-8") as f:
+                cached = json.load(f)
+            if cached.get("key") == cache_key and cached.get("items"):
+                return cached["items"]
+        except Exception:
+            pass
+    out = _wmi_query_controllers()
+    if cache_path and out:
+        try:
+            import json
+            os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+            with open(cache_path, "w", encoding="utf-8") as f:
+                json.dump({"key": cache_key, "items": out}, f, ensure_ascii=False)
+        except Exception:
+            pass
+    return out
+
+
+def _wmi_query_controllers():
+    """实际执行 CIM 查询（慢路径）"""
     out = []
     try:
         import subprocess
@@ -155,7 +189,9 @@ class Identity:
         self.nvapi = nvapi.get_nvapi()
         self.sample0 = self.nvml.snapshot(0) if self.nvml.ready else None
         self.driver_reg = read_driver_registry()
-        self.controllers = wmi_video_controllers()
+        sig = f"{(self.sample0 or {}).get('name')}|{(self.sample0 or {}).get('driver')}|" \
+              f"{(self.sample0 or {}).get('pci_id')}"
+        self.controllers = wmi_video_controllers(sig)
         self._build()
 
     def _build(self):

@@ -3,6 +3,7 @@ __pycache__/
 *.pyo
 build/
 dist/
+dist_onefile/
 *.spec
 src/data/
 src/logs/
@@ -11,3 +12,6 @@ logs/
 *.exe
 *.zip
 _probe/
+versions/
+# 第三方二进制不入库（OpenRGB、LibreHardwareMonitor DLL）；README 有获取方式
+src/galax/native/lhm/*.dll

@@ -421,7 +421,7 @@ class RgbPage(BasePage):
         ok, msg = res
         self._busy = False
         self.btn_apply.setEnabled(True)
-        self.toast(msg, "ok" if ok else "error")
+        self.toast(msg, "ok" if ok else "danger")
         if ok and self._devices:
             devs, _err = rgbmod.scan()
             if devs:
@@ -488,7 +488,7 @@ class RgbPage(BasePage):
     def _after_leds(self, res, zone):
         self._busy = False
         ok, msg = res
-        self.toast(msg, "ok" if ok else "error")
+        self.toast(msg, "ok" if ok else "danger")
         if ok:
             devs, _err = rgbmod.scan()
             if devs:
@@ -509,7 +509,7 @@ class RgbPage(BasePage):
     def _after_zone(self, res):
         self._busy = False
         ok, msg = res
-        self.toast(msg, "ok" if ok else "error")
+        self.toast(msg, "ok" if ok else "danger")
 
     # ---------------------------------------------------------------- 服务按钮
     def _start_server(self):
@@ -526,7 +526,7 @@ class RgbPage(BasePage):
     def _after_start(self, res):
         ok, msg = res
         self._busy = False
-        self.toast(msg, "ok" if ok else "error")
+        self.toast(msg, "ok" if ok else "danger")
         if ok:
             QTimer.singleShot(600, self.refresh)
         else:
@@ -536,7 +536,7 @@ class RgbPage(BasePage):
         if self._busy:
             return
         ok, msg = rgbmod.stop_server()
-        self.toast(msg, "ok" if ok else "error")
+        self.toast(msg, "ok" if ok else "danger")
         if ok:
             self._devices = []
             self._fill_modes([])
@@ -577,7 +577,7 @@ class RgbPage(BasePage):
         try:
             data = rgbmod.load_profile(name)
         except Exception as e:
-            self.toast(f"读取方案失败：{e}", "error")
+            self.toast(f"读取方案失败：{e}", "danger")
             return
         if not self._devices:
             self.toast("设备未连接，无法应用方案", "warn")
@@ -603,7 +603,7 @@ class RgbPage(BasePage):
             self._reload_profiles()
             self.toast(f"已删除方案「{name}」", "ok")
         else:
-            self.toast("删除失败", "error")
+            self.toast("删除失败", "danger")
 
     # ---------------------------------------------------------------- 生命周期
     def on_show(self):

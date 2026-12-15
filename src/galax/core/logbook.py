@@ -2,35 +2,41 @@
 import json
 import logging
 import os
+import threading
 import time
 from logging.handlers import RotatingFileHandler
 
 from . import settings
 
 _logger = None
+_lock = threading.Lock()
 
 
 def get_logger():
     global _logger
     if _logger:
         return _logger
-    lg = logging.getLogger("galax")
-    lg.setLevel(logging.DEBUG)
-    lg.propagate = False
-    try:
-        fh = RotatingFileHandler(os.path.join(settings.logs_dir(), "app.log"),
-                                 maxBytes=2 * 1024 * 1024, backupCount=3, encoding="utf-8")
-        fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s"))
-        fh.setLevel(logging.DEBUG)
-        lg.addHandler(fh)
-    except Exception:
-        pass
-    sh = logging.StreamHandler()
-    sh.setLevel(logging.INFO)
-    sh.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
-    lg.addHandler(sh)
-    _logger = lg
-    return lg
+    with _lock:
+        if _logger:                      # 采集线程与界面线程可能同时首次取日志，避免重复挂 handler
+            return _logger
+        lg = logging.getLogger("galax")
+        lg.setLevel(logging.DEBUG)
+        lg.propagate = False
+        if not lg.handlers:
+            try:
+                fh = RotatingFileHandler(os.path.join(settings.logs_dir(), "app.log"),
+                                         maxBytes=2 * 1024 * 1024, backupCount=3, encoding="utf-8")
+                fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s"))
+                fh.setLevel(logging.DEBUG)
+                lg.addHandler(fh)
+            except Exception:
+                pass
+            sh = logging.StreamHandler()
+            sh.setLevel(logging.INFO)
+            sh.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+            lg.addHandler(sh)
+        _logger = lg
+        return lg
 
 
 def log(msg, level="info"):

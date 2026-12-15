@@ -14,19 +14,32 @@ def app_root():
     return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
+_PORTABLE_CACHE = None
+
+
 def is_portable():
+    """程序目录可写即视为便携。
+
+    结果在进程内缓存：每次调用都要在程序目录里写一个探针文件再删掉，遇到杀毒
+    软件实时扫描或机械盘，单次就要几百毫秒；而 data_dir()/logs_dir() 一页里
+    会连着调好几次，缓存后只在启动时探一次。
+    """
+    global _PORTABLE_CACHE
+    if _PORTABLE_CACHE is not None:
+        return _PORTABLE_CACHE
     root = app_root()
     if os.path.exists(os.path.join(root, "portable.flag")):
+        _PORTABLE_CACHE = True
         return True
-    # 程序目录可写即视为便携
     try:
         probe = os.path.join(root, ".writetest")
         with open(probe, "w", encoding="utf-8") as f:
             f.write("1")
         os.remove(probe)
-        return True
+        _PORTABLE_CACHE = True
     except Exception:
-        return False
+        _PORTABLE_CACHE = False
+    return _PORTABLE_CACHE
 
 
 def data_dir():

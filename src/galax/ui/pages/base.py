@@ -36,6 +36,13 @@ class BasePage(QWidget):
 
         self.build()
         self._built = True
+        # 末尾放一个弹性占位：内容不足一屏时，剩余空间归它，
+        # 而不是被平均摊给 QLabel / 徽章等 Preferred 控件（会拉成竖条）。
+        for i in range(self.layout_.count()):
+            st = self.layout_.stretch(i)
+            if st:
+                self.layout_.setStretch(i, st * 10)
+        self.layout_.addStretch(1)
 
     def build(self):
         raise NotImplementedError
@@ -66,7 +73,7 @@ class BasePage(QWidget):
             s.setStyleSheet(f"color:{theme.MUTED}; font-size:11.5px;")
             s.setWordWrap(True)
             col.addWidget(s)
-        lay.addLayout(col)
+        lay.addLayout(col, 1)
         lay.addStretch(1)
         if actions:
             for a in actions if isinstance(actions, (list, tuple)) else [actions]:

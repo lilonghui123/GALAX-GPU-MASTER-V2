@@ -153,6 +153,7 @@ TRACK = DARK["TRACK"]
 ROW_LINE = DARK["ROW_LINE"]
 SEL_BG = DARK["SEL_BG"]
 HANDLE = DARK["HANDLE"]
+HIGHLIGHT_TEXT = DARK["HIGHLIGHT_TEXT"]
 
 _current = DARK
 CARD_ALPHA = 255
@@ -431,6 +432,7 @@ QPushButton#Danger {{
     font-size: 12.5px;
 }}
 QPushButton#Danger:hover {{ background: rgba(255,77,98,0.2); }}
+QPushButton#Danger:disabled {{ color: {MUTED}; border-color: {BORDER_SOFT}; background: {BG_SOFT}; }}
 
 QPushButton#Link {{
     background: transparent; border: none; color: {ACCENT};
